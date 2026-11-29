@@ -22,9 +22,13 @@ ax-1 $a |- ( ph -> ( ps -> ph ) ) $.
 $( Definition of the truth constant. $)
 df-tru $a |- ( T. <-> ( ph -> ph ) ) $.
 
+$( A definition with variables on both sides, for the two-sided unification of finddf. $)
+df-imi $a |- ( ( ph -> ps ) <-> ( ph -> ( ph -> ps ) ) ) $.
+
 $( Targets of the tests. $)
 dfinst $p |- ( T. <-> ( ( ph -> ps ) -> ( ph -> ps ) ) ) $= ? $.
 dftru $p |- ( T. <-> ( ph -> ph ) ) $= ? $.
+dfmix $p |- ( ( ( ch -> ch ) -> T. ) <-> ( ( ch -> ch ) -> ( ( ch -> ch ) -> T. ) ) ) $= ? $.
 ${
   cyc.1 $e |- ph $.
   cyc $p |- ps $= ? $.

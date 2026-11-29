@@ -46,9 +46,12 @@ fn find_unifies_in_both_directions() {
     assert!(output.status.success(), "{}{}", out, stderr(&output));
     // 1. finddf: the goal is an instance of the definition `df-tru` (65b1343's case),
     // 2. finddf: the pattern has a metavariable, bound to a part of `df-tru` (the case before 65b1343),
-    // 3. the same with `find`.
-    assert_eq!(outcomes(&out), vec!["Success", "Success", "Success"], "{}", out);
+    // 3. the same with `find`,
+    // 4. finddf: the pattern has structure where the definition `df-imi` has variables, and a
+    //    metavariable where it has structure: both sides are bound at once (tirix/rumm#20).
+    assert_eq!(outcomes(&out), vec!["Success", "Success", "Success", "Success"], "{}", out);
     assert!(out.contains("Found match with df-tru"));
+    assert!(out.contains("Found match with df-imi"));
     // The first proof really is the definition instantiated with ph := ( ph -> ps ).
     assert!(out.contains("|- ( T. <-> ( ( ph -> ps ) -> ( ph -> ps ) ) )"));
 }
@@ -186,10 +189,10 @@ fn quiet_leaves_out_the_trace_only() {
     let quiet = stdout(&output);
     assert!(output.status.success(), "{}{}", quiet, stderr(&output));
     assert_eq!(outcomes(&quiet), outcomes(&full), "{}", quiet);
-    assert_eq!(quiet.matches("Proof for \"").count(), 3, "each proof keeps its header: {}", quiet);
+    assert_eq!(quiet.matches("Proof for \"").count(), 4, "each proof keeps its header: {}", quiet);
     assert!(!quiet.contains("Proving "), "no trace: {}", quiet);
     // The outcome and proof of each are printed as in the full output.
-    for i in 1..=3 {
+    for i in 1..=4 {
         let (_header, rest) = section(&quiet, i).split_once('\n').unwrap();
         assert!(rest.starts_with("Success\n") && full.contains(rest), "proof {} differs: {}", i, quiet);
     }
@@ -375,7 +378,7 @@ fn databases_declare_no_metavariables() {
     assert!(seen >= 5);
     // A stock tactic, using `&W1`, runs on such a database (and `finddf` on its definition).
     let output = rumm(&fixtures(), &["find.rmm"]);
-    assert_eq!(outcomes(&stdout(&output)), vec!["Success", "Success", "Success"], "{}", stdout(&output));
+    assert_eq!(outcomes(&stdout(&output)), vec!["Success", "Success", "Success", "Success"], "{}", stdout(&output));
 }
 
 #[test]
