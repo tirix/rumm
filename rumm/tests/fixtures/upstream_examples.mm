@@ -1,3 +1,5 @@
+$( Upstream rumm's examples/examples.mm at 7b0d4f9, which declares its own metavariables: a
+   database rumm refuses (0601f). $)
 $( Include set.mm $)
 $[ ../../set.mm/set.mm $]
 

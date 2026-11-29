@@ -1,0 +1,7 @@
+load "dv.mm"
+
+// `ax-5` needs `$d x ph`, which `dvbad` doesn't declare: refused, unless `--adopt-dv`.
+proof ~dvbad { apply ~ax-5 }
+
+// `x` is on both sides of `ax-5`'s `$d`: refused, `--adopt-dv` or not.
+proof ~dvshared { apply ~ax-5 }

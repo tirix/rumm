@@ -1,0 +1,5 @@
+load "fill_twice.mm"
+
+// `ex`'s `y` is a setvar work variable nothing binds, which `$d x y` keeps apart from `x`:
+// `--fill-setvars` makes it `y`, not `x` (which the proof uses, by `vx`, and `vx.wal` names).
+proof ~th { apply ~ex { apply ~ax-a } }

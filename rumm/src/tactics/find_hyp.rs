@@ -1,6 +1,4 @@
-use metamath_rs::formula::Substitutions;
-use metamath_rs::Formula;
-use crate::lang::DisplayPair;
+use crate::lang::{Term, VarMap};
 use crate::lang::FormulaExpression;
 use crate::lang::TacticsExpression;
 use crate::context::Context;
@@ -10,7 +8,7 @@ use crate::lang::{Db, Display};
 use crate::parser::{Parse, Parser};
 use crate::tactics::Tactics;
 use crate::tactics::TacticsError;
-use crate::tactics::TacticsResult;
+use crate::tactics::{Proved, TacticsResult};
 use core::fmt::Formatter;
 
 
@@ -51,34 +49,36 @@ impl Tactics for FindHyp {
         "A tactics which searches for a hypothesis matching the given formula.".to_string()
     }
 
-    fn execute(&self, context: &mut Context) -> TacticsResult {
+    fn execute(&self, context: &mut Context) -> TacticsResult<Proved> {
         let target = self.formula.evaluate(context)?.substitute(context.variables());
-        context.enter(&format!("Find! {}", DisplayPair(&target, &context.db)));
-        for (label, formula) in context.clone().hypotheses().iter() {
-            context.message(&format!("Trying {}", DisplayPair(formula, &context.db)));
-            match self.check_match(context, &target, &*formula, |_subst| {
-                Ok(ProofStep::hyp(*label, formula.clone()))
+        context.enter(format_args!("Find! {}", context.show(&target)));
+        for (label, hyp) in context.clone().hypotheses().iter() {
+            let hyp = context.instantiate(hyp);
+            context.message(format_args!("Trying {}", context.show(&hyp)));
+            match self.check_match(context, &target, &hyp, |_map| {
+                Ok((ProofStep::hyp(*label, hyp.clone()), context.subst().clone()))
             }) {
                 Ok(step) => {
-                    context.exit(&format!("Matched hypothesis {}", DisplayPair(formula, &context.db)));
+                    context.exit(format_args!("Matched hypothesis {}", context.show(&hyp)));
                     return Ok(step);
                 },
                 Err(e) => {
-                    context.message(&format!("{:?}", e));
+                    context.message(format_args!("{:?}", e));
                 },
             }
         }
         for (hyp, step) in context.clone().subgoals().iter() {
-            context.message(&format!("Trying {}", DisplayPair(hyp, &context.db)));
-            match self.check_match(context, &target, &*hyp, |_subst| {
-                Ok(step.clone())
+            let hyp = context.instantiate(hyp);
+            context.message(format_args!("Trying {}", context.show(&hyp)));
+            match self.check_match(context, &target, &hyp, |_map| {
+                Ok((step.clone(), context.subst().clone()))
             }) {
                 Ok(step) => {
-                    context.exit(&format!("Matched subgoal {}", DisplayPair(hyp, &context.db)));
+                    context.exit(format_args!("Matched subgoal {}", context.show(&hyp)));
                     return Ok(step);
                 },
                 Err(e) => {
-                    context.message(&format!("{:?}", e));
+                    context.message(format_args!("{:?}", e));
                 },
             }
         }
@@ -88,12 +88,16 @@ impl Tactics for FindHyp {
 }
 
 impl FindHyp {
-    fn check_match<F>(&self, context: &Context, target: &Formula, formula: &Formula, make_proof_step: F) -> TacticsResult
-        where F: Fn(&Box<Substitutions>) -> TacticsResult {
-        let mut subst = Substitutions::new();
-        formula.unify(&target, & mut subst)?;
-        let step1 = make_proof_step(&Box::new(subst.clone()))?;
-        let mut context2 = context.with_variables(&subst);
+    /// The variables of the target not in scope are bound to the parts of the hypothesis they
+    /// face (as `Formula::unify`), and are in scope for the tactics.
+    fn check_match<F>(&self, context: &Context, target: &Term, hypothesis: &Term, make_proof_step: F) -> TacticsResult<Proved>
+        where F: Fn(&VarMap) -> TacticsResult<Proved> {
+        let mut map = VarMap::new();
+        if !hypothesis.match_model(target, &mut map) {
+            return Err(TacticsError::UnificationFailed);
+        }
+        let (step1, subst1) = make_proof_step(&map)?;
+        let mut context2 = context.with_variables(&map).with_subst(subst1);
         context2.add_subgoal(step1.result().clone(), step1);
         Ok(self.tactics.execute(&mut context2)?)
     }

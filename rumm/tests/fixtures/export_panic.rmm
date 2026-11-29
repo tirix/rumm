@@ -1,0 +1,7 @@
+load "mini.mm"
+
+// ax-mp leaves `ph` unbound by its conclusion: a work variable, which `!` binds from the
+// hypotheses (this used to fail to export).
+proof ~panics { apply ~ax-mp ! ! }
+
+proof ~dftru { apply ~df-tru }

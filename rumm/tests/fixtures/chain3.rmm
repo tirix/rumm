@@ -1,0 +1,5 @@
+load "step.mm"
+
+// The middle formula of the inner `syl` is left to its first subproof (no `with`): `!` binds
+// it to `ch` from the hypotheses (0601ac). One-way citing left it as `syl`'s own `ps`.
+proof ~syl3 { apply ~syl ! { apply ~syl ! ! } }

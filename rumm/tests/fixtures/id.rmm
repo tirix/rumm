@@ -1,0 +1,6 @@
+load "id.mm"
+
+// `id` from `ax-mp`, `ax-1` and `ax-2`. Only the first `ax-1` is given a substitution: the
+// `ph` of both `ax-mp`, and the variables of the second `ax-1` and of `ax-2`, are work
+// variables which the later subproofs bind (0601ac).
+proof ~id { apply ~ax-mp { apply ~ax-1 with ~wps $ ph $ } { apply ~ax-mp { apply ~ax-1 } { apply ~ax-2 } } }

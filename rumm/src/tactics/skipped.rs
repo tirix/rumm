@@ -1,10 +1,10 @@
 use crate::context::Context;
 use crate::error::Result;
-use crate::lang::{Db, Display};
+use crate::lang::{Db, Display, ProofStep};
 use crate::parser::{Parse, Parser};
 use crate::tactics::Tactics;
 use crate::tactics::TacticsError;
-use crate::tactics::TacticsResult;
+use crate::tactics::{Proved, TacticsResult};
 use core::fmt::Formatter;
 
 /// A special tactics, representing a proof not completed yet, marked by a question mark.
@@ -34,8 +34,13 @@ impl Tactics for Skipped {
         "The \"to do\" tactics, leaving the goal unproven and filling in the Metamath proof with an incomplete, question mark proof.".to_string()
     }
 
-    fn execute(&self, context: &mut Context) -> TacticsResult {
+    fn execute(&self, context: &mut Context) -> TacticsResult<Proved> {
         context.enter("Skip");
+        if context.stepwise() {
+            // A stepwise run keeps the goal as an open goal of the returned proof state.
+            context.exit("Left open");
+            return Ok((ProofStep::open(context.goal().clone(), None), context.subst().clone()));
+        }
         context.exit("Skipped!");
         Err(TacticsError::Skipped)
     }

@@ -8,19 +8,17 @@ use crate::parser::Parse;
 use crate::parser::Token;
 use crate::tactics::{TacticsError, TacticsResult};
 use crate::context::Context;
-use metamath_rs::Formula;
 use metamath_rs::Label;
-use metamath_rs::formula::Substitutions;
-use crate::lang::{Db, Display};
+use crate::lang::{Db, Display, Term, Var, VarMap};
 use core::fmt::Formatter;
 
 /// An expression evaluating to a formula
 pub enum FormulaExpression {
     Goal,
-    Formula(Formula),
+    Formula(Term),
     Variable(String),
     Statement(StatementExpression),
-    DirectSubstitution(Formula, Box<FormulaExpression>, Box<FormulaExpression>),
+    DirectSubstitution(Term, Box<FormulaExpression>, Box<FormulaExpression>),
     ListSubstitution(String, Box<FormulaExpression>),
 }
 
@@ -28,7 +26,7 @@ impl Display for FormulaExpression {
     fn format(&self, fmt: &mut Formatter, db: &Db) -> std::result::Result<(), std::fmt::Error> {
         match self {
             FormulaExpression::Goal => fmt.write_str("goal"),
-            FormulaExpression::Formula(f) => f.format(fmt, db),
+            FormulaExpression::Formula(f) => fmt.write_fmt(format_args!("$ {} $", db.term_text(f, &mut |id, _| format!("&{}", id)))),
             FormulaExpression::Variable(id) => fmt.write_str(id),
             FormulaExpression::Statement(l) => {
                 l.format(fmt, db)?;
@@ -36,7 +34,7 @@ impl Display for FormulaExpression {
             },
             FormulaExpression::DirectSubstitution(what, with, in_expr) => {
                 fmt.write_str("s/")?;
-                what.format(fmt, db)?;
+                fmt.write_str(&db.term_text(what, &mut |id, _| format!("&{}", id)))?;
                 fmt.write_str("/")?;
                 with.format(fmt, db)?;
                 fmt.write_str("/")?;
@@ -53,7 +51,7 @@ impl Display for FormulaExpression {
 impl Parse for FormulaExpression {
     fn parse(parser: &mut Parser) -> Result<Self> {
         match parser.next_token() {
-            Some(Token::FormulaStart) => Ok(FormulaExpression::Formula(parser.parse_mm_formula()?)),
+            Some(Token::FormulaStart) => Ok(FormulaExpression::Formula(parser.parse_mm_term()?)),
             Some(Token::GoalKeyword) => Ok(FormulaExpression::Goal),
             Some(Token::StatementKeyword) => Ok(FormulaExpression::Statement(StatementExpression::parse(parser)?)),
     		Some(Token::FormulaIdentifier(id)) => Ok(FormulaExpression::Variable(id)),
@@ -85,14 +83,28 @@ impl Parse for FormulaExpression {
 }
 
 impl FormulaExpression {
-    pub fn evaluate(&self, context: &Context) -> TacticsResult<Formula> {
+    /// The term of the expression. The goal is given with the bindings of the context resolved;
+    /// the formulas of the script are as written (the caller substitutes the matches in scope).
+    pub fn evaluate(&self, context: &Context) -> TacticsResult<Term> {
+        let vars = context.variables();
         match self {
-            FormulaExpression::Statement(e) => { let label = e.evaluate(context)?; Ok(context.get_theorem_formulas(label).ok_or(TacticsError::UnknownLabel(label))?.0) },
-            FormulaExpression::Goal => Ok(context.goal().clone()),
+            FormulaExpression::Statement(e) => {
+                let label = e.evaluate(context)?;
+                let conclusion = context.db.get_theorem_formulas(label).ok_or(TacticsError::UnknownLabel(label))?.0;
+                Ok(context.term_of(&conclusion))
+            }
+            FormulaExpression::Goal => Ok(context.goal_term()),
             FormulaExpression::Formula(f) => Ok(f.clone()),
             FormulaExpression::Variable(id) => context.get_formula_variable(id.to_string()).ok_or(TacticsError::UnknownFormulaVariable(id.to_string())),
-            FormulaExpression::DirectSubstitution(what, with, in_expr) => Ok(in_expr.evaluate(context)?.substitute(context.variables()).replace(&what.substitute(context.variables()), &with.evaluate(context)?.substitute(context.variables()))),
-            FormulaExpression::ListSubstitution(id, in_expr) => Ok(in_expr.evaluate(context)?.substitute(context.variables()).substitute(context.get_substitution_variable(id.to_string()).ok_or(TacticsError::UnknownSubstitutionVariable(id.to_string()))?))
+            FormulaExpression::DirectSubstitution(what, with, in_expr) => Ok(in_expr
+                .evaluate(context)?
+                .substitute(vars)
+                .replace(&what.substitute(vars), &with.evaluate(context)?.substitute(vars))),
+            FormulaExpression::ListSubstitution(id, in_expr) => Ok(in_expr.evaluate(context)?.substitute(vars).substitute(
+                context
+                    .get_substitution_variable(id.to_string())
+                    .ok_or(TacticsError::UnknownSubstitutionVariable(id.to_string()))?,
+            )),
         }
     }
 }
@@ -124,7 +136,8 @@ impl TacticsExpression {
 		}
 	}
 
-	pub fn execute(&self, context: &mut Context) -> TacticsResult {
+	pub fn execute(&self, context: &mut Context) -> TacticsResult<crate::tactics::Proved> {
+		context.check_depth()?;
 		self.evaluate(&context)?.execute(context)
 	}
 }
@@ -202,12 +215,22 @@ impl Parse for SubstitutionListExpression {
 }
 
 impl SubstitutionListExpression {
-	pub fn evaluate(&self, context: &Context) -> TacticsResult<Substitutions> {
-        let mut subst = Substitutions::new();
+    /// The substitutions of the list, by `$f` label, each term of the typecode of its variable
+    /// (converted if the grammar allows, as `setvar` to `class`).
+	pub fn evaluate(&self, context: &Context) -> TacticsResult<VarMap> {
+        let mut subst = VarMap::new();
         for s in &self.list {
             match s {
-                SubstitutionExpression::Constant((l, f)) => { subst.insert(*l, context.db.ensure_type(f.evaluate(context)?, *l)?); },
-                SubstitutionExpression::Variable(id) => { subst.extend(context.get_substitution_variable(id.to_string()).ok_or(TacticsError::UnknownSubstitutionVariable(id.to_string()))?); },
+                SubstitutionExpression::Constant((l, f)) => {
+                    let term = f.evaluate(context)?;
+                    subst.insert(Var::Label(*l), context.db.ensure_term_type(term, *l, context.conversions())?);
+                }
+                SubstitutionExpression::Variable(id) => {
+                    let list = context.get_substitution_variable(id.to_string()).ok_or(TacticsError::UnknownSubstitutionVariable(id.to_string()))?;
+                    for (var, term) in list {
+                        subst.insert(*var, term.clone());
+                    }
+                }
             }
         }
         TacticsResult::Ok(subst)

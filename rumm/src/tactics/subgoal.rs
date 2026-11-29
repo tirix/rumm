@@ -4,7 +4,8 @@ use crate::error::Result;
 use crate::lang::{Db, Display};
 use crate::parser::{Parse, Parser};
 use crate::tactics::Tactics;
-use crate::tactics::TacticsResult;
+
+use crate::tactics::{Proved, TacticsResult};
 use core::fmt::Formatter;
 
 /// A tactics which first solves subgoal,
@@ -49,14 +50,17 @@ impl Tactics for Subgoal {
         "A tactics which allows to insert a subgoal, prove it or assume it, and then move forward with the rest of the proof.".to_string()
     }
 
-    fn execute(&self, mut context: &mut Context) -> TacticsResult {
+    fn execute(&self, context: &mut Context) -> TacticsResult<Proved> {
         context.enter("Subgoal");
         let subgoal = self.subgoal.evaluate(context)?.substitute(context.variables());
         let mut context1 = context.with_goal(subgoal.clone());
         match self.tactics1.execute(&mut context1) {
-            Ok(step1) => {
+            Ok((step1, subst1)) => {
+                // The rest of the proof runs under what proving the subgoal bound: a work variable
+                // fixed there is bound in the goal and in the subgoal `!` may cite.
                 context.add_subgoal(subgoal, step1);
-                let res = self.tactics2.execute(&mut context);
+                let mut context2 = context.with_subst(subst1);
+                let res = self.tactics2.execute(&mut context2);
                 context.exit("Subgoal complete");
                 res
             },
