@@ -1,4 +1,5 @@
 debug/
+tmp/
 target/
 *.rs.bk
 *.pdb

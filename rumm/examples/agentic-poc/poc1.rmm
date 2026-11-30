@@ -1,0 +1,6 @@
+// The Rumm proof of ~poc1, to be completed by the agent (see AGENTS.md).
+// The load line is replaced by prover.py check, which supplies set.mm + poc1.mm.
+load "db.mm"
+
+// Replace `?` with the tactic printed by `./prover.py tactic`.
+proof ~poc1 ?
