@@ -264,3 +264,17 @@ fn an_apply_request_may_fill_setvars_and_adopt_dv() {
     ok(&r);
     assert_eq!(r["state"]["dv"], json!([["ph", "x"]]), "{}", r);
 }
+
+/// `!` binds the goal's work variables to match a subgoal, as it does for a hypothesis: `find`
+/// adds the instance of `ax-1` it found as a subgoal, which the goal `( &W1 -> ( ch -> ps ) )`
+/// unifies with by binding `&W1` to `ps`.
+#[test]
+fn the_hypothesis_tactic_binds_work_variables_to_match_a_subgoal() {
+    let mut session = Session::on("step.mm");
+    let state = json!({ "theorem": null, "dv": [], "steps": [step("qed", "|- ( &W1 -> ( ch -> ps ) )", None, &[])] });
+    let r = session.apply(&state, "qed", "{ find ! $ ( ps -> ( ch -> ps ) ) $ ! }");
+    ok(&r);
+    assert_eq!(step_of(&r["state"], "qed")["ref"], json!("ax-1"), "{}", r);
+    assert_eq!(step_of(&r["state"], "qed")["expr"], json!("|- ( ps -> ( ch -> ps ) )"), "{}", r);
+    assert_eq!(r["proved"], json!(true), "{}", r);
+}

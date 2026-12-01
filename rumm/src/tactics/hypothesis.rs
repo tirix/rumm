@@ -60,6 +60,12 @@ impl Tactics for Hypothesis {
                     return Ok((ProofStep::hyp(*label, hyp.clone()), subst));
                 }
             }
+            for (hyp, step) in context.subgoals().iter() {
+                if let Ok(subst) = unify(&goal, hyp, context.subst(), context.conversions()) {
+                    context.exit("Matched subgoal, binding work variables");
+                    return Ok((step.clone(), subst));
+                }
+            }
         }
         context.exit("Hypothesis failed");
         Err(TacticsError::NoMatchFound)
