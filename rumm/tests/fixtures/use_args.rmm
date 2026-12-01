@@ -1,0 +1,15 @@
+load "use_args.mm"
+
+// The arguments of a `use` are evaluated where the `use` is written (tirix/rumm#13): the
+// work variable `&W1` bound by the `match` is passed as what it holds, `( ps -> ps )`, in a
+// formula and in a tactics alike, so the `match` of the called tactics sees an implication.
+
+tactics formula_arg ( +V )
+{ match +V $ ( &W2 -> &W3 ) $ { apply ~id } }
+
+tactics tactics_arg ( @T )
+@T
+
+proof ~th { match goal $ &W1 $ { use formula_arg $ &W1 $ } }
+
+proof ~th { match goal $ &W1 $ { use tactics_arg { match $ &W1 $ $ ( &W2 -> &W3 ) $ { apply ~id } } } }

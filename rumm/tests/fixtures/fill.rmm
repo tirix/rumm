@@ -1,0 +1,5 @@
+load "fill.mm"
+
+// `ax-gen`'s `x` is a setvar work variable nothing binds: unbound, unless `--fill-setvars`
+// makes it a setvar the proof doesn't use.
+proof ~th { apply ~ax-mp { apply ~ax-gen ! } { apply ~sp } }

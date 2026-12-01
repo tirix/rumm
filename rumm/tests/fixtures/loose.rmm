@@ -1,0 +1,5 @@
+load "loose.mm"
+
+// `id` proves `ax-mp`'s `ph` as `( X -> X )`, and `k` its other hypothesis whatever `X` is:
+// the proof is complete but for that work variable, which nothing binds.
+proof ~goal { apply ~ax-mp { apply ~id } { apply ~k } }

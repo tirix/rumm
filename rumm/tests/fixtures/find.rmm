@@ -1,0 +1,18 @@
+load "mini.mm"
+
+// The goal is an instance of the definition: the definition's variables are bound.
+proof ~dfinst { finddf ! goal ! }
+
+// The pattern contains a metavariable, bound to a part of the definition.
+proof ~dftru { finddf ! $ ( T. <-> &W1 ) $ ! }
+
+// Same, without restricting the search to definitions.
+proof ~dftru { find ! $ ( T. <-> &W1 ) $ ! }
+
+// The pattern has structure where the definition has variables (its left side) and a
+// metavariable where the definition has structure (its right side): both are bound at once.
+proof ~dfmix
+{ match goal
+	$ ( &W1 <-> &W2 ) $
+	{ finddf ! $ ( &W1 <-> &W3 ) $ ! }
+}

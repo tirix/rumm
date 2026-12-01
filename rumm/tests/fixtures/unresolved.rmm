@@ -1,0 +1,11 @@
+load "meta.mm"
+
+// `// The substitution leaves the metavariable `&W1` in the proof: it is unresolved, not a success.W1` given for `ph` is bound by the goal (it used to be left in the proof).
+proof ~idth { apply ~id with ~wph $ &W1 $ }
+
+// A metavariable which a `match` binds is replaced: the proof is complete.
+proof ~idth { match goal $ ( &W1 -> &W1 ) $ { apply ~id with ~wph $ &W1 $ } }
+
+// The `df-mod` justify shape: `// Same shape as the `df-mod` justify demo: an unbound metavariable, given as the substitutionC2`, given as the substitution of a variable, is bound by
+// the goal.
+proof ~c0id { apply ~eqid with ~cA $ &C2 $ }

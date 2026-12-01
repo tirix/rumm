@@ -1,0 +1,3 @@
+load "declares_amp_W1.mm"
+
+proof ~x { ? }

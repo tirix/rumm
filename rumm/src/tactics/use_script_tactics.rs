@@ -5,7 +5,7 @@ use crate::lang::{Db, Display};
 use crate::parser::{Parse, Parser};
 use crate::tactics::Tactics;
 use crate::tactics::TacticsError;
-use crate::tactics::TacticsResult;
+use crate::tactics::{Proved, TacticsResult};
 use core::fmt::Formatter;
 
 /// Calling a script tactics.
@@ -40,17 +40,17 @@ impl Tactics for UseScriptTactics {
         "A tactics for calling a tactics defined in the Rumm script.".to_string()
     }
 
-    fn execute(&self, context: &mut Context) -> TacticsResult {
-        context.enter(&format!("Use {}", self.name));
+    fn execute(&self, context: &mut Context) -> TacticsResult<Proved> {
+        context.enter(format_args!("Use {}", self.name));
         if let Some(tactics_definition) = context.clone().get_tactics_definition(self.name.clone())
         {
             let mut sub_context = context.without_variables();
-            tactics_definition.add_variables(&mut sub_context, &self.parameters)?;
+            tactics_definition.add_variables(context, &mut sub_context, &self.parameters)?;
             let res = tactics_definition.execute(&mut sub_context);
-            context.exit(&format!("{} complete", self.name));
+            context.exit(format_args!("{} complete", self.name));
             res
         } else {
-            context.exit(&format!("{} failed", self.name));
+            context.exit(format_args!("{} failed", self.name));
             Err(TacticsError::UnknownTactics(self.name.to_string()))
         }
     }

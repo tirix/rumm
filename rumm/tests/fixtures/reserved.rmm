@@ -1,0 +1,4 @@
+load "reserved.mm"
+
+// `&W1` is a work variable, whatever the labels of the database.
+proof ~idw { match goal $ ( &W1 -> &W1 ) $ { apply ~rumm.mv.ax with ~rumm.mv.W1 $ &W1 $ } }

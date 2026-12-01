@@ -1,6 +1,6 @@
 debug/
+tmp/
 target/
-Cargo.lock
 *.rs.bk
 *.pdb
 
